@@ -27,12 +27,21 @@ def relevant(question, text):
 
 def present(question, answer, citations, engine):
     for item in citations:
+        if item.get("quote"):
+            continue
         raw = answer if engine == 'cpu_selector' and answer in item['excerpt'] else item['excerpt']
         span = relevant(question, raw)
         if span in raw and len(span) < len(item['excerpt']) and engine != 'llm':
             item['quote'] = span
     # Keep the complete model answer for evaluation, even on multi-part queries.
-    if engine == 'llm':
+    if engine == 'cpu_procedure':
+        full = answer
+        lines = [line.strip() for line in full.splitlines() if line.strip()]
+        terms = set(words(question))
+        short = max(enumerate(lines), key=lambda x: (
+            len(covered(terms, x[1])), len(set(words(x[1]))), x[0]
+        ))[1] if lines else full
+    elif engine == 'llm':
         full = answer
         short = re.split(r'(?<=[.!?])\s+(?=[А-ЯЁA-Z])|\n', full.strip(), 1)[0]
         short = short if len(short) > 3 else full
