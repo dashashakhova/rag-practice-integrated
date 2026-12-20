@@ -33,6 +33,7 @@ INDEX_DIR=./index/A \
 LLM_BACKEND=cpu_selector \
 MODELS_DIR=./models/hf \
 EXTERNAL_ENABLED=true \
+WIKIMEDIA_CONTACT=https://github.com/dashashakhova/rag-practice-integrated/issues \
 PORT=8003 \
 .venv/bin/python app.py
 ```
@@ -47,11 +48,11 @@ MODELS_DIR=./models/hf
 EXTERNAL_ENABLED=true
 EXTERNAL_BASE_URL=https://ru.wikipedia.org/w/api.php
 EXTERNAL_TIMEOUT_SEC=5
-WIKIMEDIA_CONTACT=
+WIKIMEDIA_CONTACT=https://github.com/dashashakhova/rag-practice-integrated/issues
 PORT=8003
 ```
 
-Запустите `.venv/bin/python app.py` (macOS/Linux) или `.venv\\Scripts\\python.exe app.py` (Windows). Укажите публичный контакт проекта в `WIKIMEDIA_CONTACT` для запросов к Wikipedia.
+Запустите `.venv/bin/python app.py` (macOS/Linux) или `.venv\\Scripts\\python.exe app.py` (Windows). Для Wikipedia используем публичную страницу Issues репозитория в `WIKIMEDIA_CONTACT`. На CPU-стенде проверены запросы к API по четырём публичным темам: TCP, UDP, OpenVPN и 152-ФЗ. Без контактной информации на этом стенде API возвращал HTTP 403; с указанным контактом запросы прошли. Если `.env` уже существует, обновите в нём контакт или передайте переменную при запуске и перезапустите сервер.
 
 После запуска, в другом терминале:
 
