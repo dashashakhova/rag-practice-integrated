@@ -115,3 +115,12 @@ dd { margin:0; text-align:right; overflow-wrap:anywhere }
 @media(max-width:360px){fieldset .icon {display:none}}
 @media(prefers-reduced-motion:reduce){#progress:before{animation:none}}
 .ref { display:inline; color:var(--blue); font-weight:650 } .ref:hover { text-decoration:underline } #sources details { scroll-margin-top:16px }
+
+#detail-section { margin-top:20px; border-top:1px solid var(--line); padding-top:18px }
+#detail-text { margin-top:0; line-height:1.65; white-space:pre-line; overflow-wrap:anywhere }
+#answer { font-weight:600; font-size:clamp(18px,2vw,22px) }
+#sources .link { font-size:14px; font-weight:600; overflow-wrap:anywhere; max-width:100% }
+summary span { min-width:0; overflow-wrap:anywhere }
+#sources details:target { background:#f6f9ff; border-radius:8px }
+#sources blockquote { white-space:normal }
+.expand { margin:8px 0 0 28px; font-size:14px; text-decoration:underline; text-underline-offset:3px }

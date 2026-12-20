@@ -159,12 +159,31 @@ function citation(item, index, candidate = false) {
   title.append(node('small', parts.filter(Boolean).join(' · ')));
   summary.append(badge, title, icon('down'));
   summary.lastChild.classList.add('caret');
-  entry.append(summary, node('blockquote', item.excerpt));
+  entry.append(summary, node('blockquote', item.quote || item.excerpt));
+  if (item.quote && item.quote !== item.excerpt) {
+    const more = node('button', 'Показать весь фрагмент', 'plain expand');
+    more.type = 'button';
+    more.setAttribute('aria-expanded', 'false');
+    more.onclick = () => {
+      const open = more.getAttribute('aria-expanded') === 'true';
+      entry.querySelector('blockquote').textContent = open ? item.quote : item.excerpt;
+      more.textContent = open ? 'Показать весь фрагмент' : 'Свернуть фрагмент';
+      more.setAttribute('aria-expanded', String(!open));
+    };
+    entry.append(more);
+  }
   if (external && /^https?:\/\//i.test(item.url)) {
     const link = node('a', 'Открыть статью', 'link');
     link.href = item.url;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
+    link.append(icon('out'));
+    entry.append(link);
+  }
+  if (!candidate && !external && /^\/documents\/[a-f0-9]{64}$/.test(item.download_url)) {
+    const link = node('a', 'Скачать ' + item.doc_id + '.docx', 'link');
+    link.href = item.download_url;
+    link.download = item.doc_id + '.docx';
     link.append(icon('out'));
     entry.append(link);
   }
@@ -175,33 +194,52 @@ function citation(item, index, candidate = false) {
   return entry;
 }
 
-function renderAnswer(data) {
+function renderAnswer(data, target, content) {
   const references = new Map(data.sources.map((item, i) => [item.reference, i + 1]));
-  const answer = el('answer');
+  const answer = el(target);
   answer.replaceChildren();
   // Translate the model's internal references only when backed by a real citation.
   const pattern = /(?:chunk_id\s*:\s*)?["«]?\b(S\d+)\b["»]?/g;
   let start = 0;
-  for (const match of data.answer.matchAll(pattern)) {
+  for (const match of content.matchAll(pattern)) {
     const n = references.get(match[1]);
     if (!n) continue;
     const link = node('a', '[' + n + ']', 'ref');
     link.href = '#source-' + n;
     link.title = 'К источнику ' + n;
     link.onclick = () => { el('source-' + n).open = true; };
-    answer.append(data.answer.slice(start, match.index), link);
+    answer.append(content.slice(start, match.index), link);
     start = match.index + match[0].length;
   }
-  answer.append(data.answer.slice(start));
+  answer.append(content.slice(start));
 }
 
 function result(data, seconds) {
   const answered = data.status === 'answered';
+  el('result-title').hidden = answered;
   el('result-title').textContent = answered ? 'Ответ' : 'Недостаточно данных';
   el('time').textContent = seconds.toLocaleString('ru', {maximumFractionDigits:2}) + ' с';
   el('copy').hidden = !answered;
   el('copy').querySelector('span').textContent = 'Копировать';
-  renderAnswer(data);
+  const short = data.short_answer || data.answer;
+  renderAnswer(data, 'answer', short);
+  let detail = data.detailed_answer || '';
+  if (detail.startsWith(short)) detail = detail.slice(short.length).trim();
+  if (answered && !detail && data.sources.length) {
+    detail = data.sources.map(item => '«' + (item.quote || item.excerpt) + '»').join('\n\n');
+  }
+  el('detail-section').hidden = !answered || !detail;
+  renderAnswer(data, 'detail-text', detail);
+  const target = el(detail ? 'detail-text' : 'answer');
+  if (answered) data.sources.forEach((source, i) => {
+    const id = 'source-' + (i + 1);
+    if (target.querySelector('a[href="#' + id + '"]')) return;
+    const link = node('a', '[' + (i + 1) + ']', 'ref');
+    link.href = '#' + id;
+    link.title = 'Перейти к цитате ' + (i + 1);
+    link.onclick = () => { el(id).open = true; };
+    target.append(' ', link);
+  });
   el('retry').hidden = answered || !health.external_enabled || wiki.checked;
   const status = data.external_source;
   const notes = {
@@ -270,7 +308,10 @@ el('status').onclick = async () => { await refresh(); el('about').showModal(); }
 el('copy').onclick = async () => {
   const label = el('copy').querySelector('span');
   try {
-    await navigator.clipboard.writeText(el('answer').innerText);
+    await navigator.clipboard.writeText([el('answer').innerText, el('detail-text').innerText,
+      ...Array.from(el('sources').querySelectorAll('details'), (entry, i) =>
+        '[' + (i + 1) + '] ' + entry.querySelector('blockquote').textContent + '\n' +
+        (entry.querySelector('a')?.href || ''))].filter(Boolean).join('\n\n'));
     label.textContent = 'Скопировано';
   } catch {
     message('notice', 'Браузер запретил копирование. Выделите текст ответа вручную.');

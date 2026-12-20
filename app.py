@@ -1,4 +1,8 @@
 import asyncio
+from urllib.parse import quote
+from fastapi import Response
+from answer_view import present
+from corpus_integrity import sha256
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -168,10 +172,32 @@ def create_app(
             "errors": snapshot.errors,
         }
 
+    @app.get("/documents/{digest}")
+    async def download(digest: str):
+        snapshot = app.state.index
+        if snapshot is None or not snapshot.fingerprint:
+            raise HTTPException(404, "Нет активного документа")
+        for name, checksum in snapshot.fingerprint["documents"].items():
+            if checksum != digest or Path(name).stem not in snapshot.by_doc:
+                continue
+            path = snapshot.directory / name
+            if path.is_symlink() or path.resolve().parent != snapshot.directory:
+                break
+            try:
+                raw = await asyncio.to_thread(path.read_bytes)
+            except OSError:
+                break
+            if sha256(raw) != digest:
+                break
+            return Response(raw, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                            headers={"Content-Disposition": "attachment; filename*=UTF-8''" + quote(name, safe=""),
+                                     "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+        raise HTTPException(404, "Документ изменён или отсутствует в текущем индексе")
+
     @app.post("/ask")
     async def ask(request: AskRequest):
         result = {
-            "answer": "",
+            "answer": "", "short_answer": "", "detailed_answer": "",
             "sources": [],
             "retrieved": [],
             "external_source": {"used": False, "status": "disabled"},
@@ -240,7 +266,13 @@ def create_app(
             {**source(chunk), "reference": answer.references.get(chunk.chunk_id)}
             for chunk in cited
         ]
-        return {**result, "status": "answered", "answer": answer.answer, "sources": citations}
+        documents = (snapshot.fingerprint or {}).get("documents", {})
+        links = {Path(name).stem: "/documents/" + digest for name, digest in documents.items()}
+        for item in citations:
+            if item["source_type"] == "local":
+                item["download_url"] = links.get(item["doc_id"])
+        view = present(request.question, answer.answer, citations, generator_name)
+        return {**result, **view, "status": "answered", "answer": answer.answer, "sources": citations}
 
     return app
 
