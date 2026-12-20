@@ -41,6 +41,11 @@ def public_query(question: str) -> tuple[str, ...]:
     text = re.sub("[–‑—]", "-", question.strip())
     if not text or PRIVATE.search(text):
         return ()
+    # Internal procedures are not public encyclopedia questions. Do not send
+    # their wording or use an ambiguous isolated product name as a substitute.
+    if re.search(r"\bкорпоративн\w*\b|\bлокальн\w+ регламент\w*\b", text, re.I) and re.search(
+            r"\b(?:как (?:созда|оформ|настро|подключ|установ|измен|добав|отправ|получ)|порядок|инструкци)\w*", text, re.I):
+        return ()
     # Standard identifiers, independent of the particular law or standard.
     code = re.search(r"\b(?:\d{1,5}\s*-\s*ФЗ|(?:RFC|ГОСТ|ISO)\s*\d{1,6})\b", text, re.I)
     if code:
@@ -54,6 +59,10 @@ def public_query(question: str) -> tuple[str, ...]:
     if latin and (comparing or (len(latin) == 2 and " и " in subject.lower())):
         return tuple(w for w in latin if w.lower() != "vs")[:2]
     if len(latin) == 1 and re.search("[А-Яа-яЁё]", subject):
+        # Keep a supplied public category of the named entity to disambiguate
+        # homonyms. No values are inferred from local documents.
+        if re.search(r"\bпочтов\w*\s+клиент\w*\b", subject, re.I):
+            return (latin[0] + " почтовый клиент",)
         return (latin[0],)
     if re.search(r"\b(?:ИП|ООО|АО|ЗАО)\b|[А-ЯЁ][а-яё]+ [А-ЯЁ][а-яё]+", subject):
         return ()
