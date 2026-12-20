@@ -1,4 +1,5 @@
 """EvidenceRAG short-span ranker, adapted for the optional CPU backend. No gold labels."""
+import math
 import re
 import unicodedata
 
@@ -88,15 +89,30 @@ def rank_candidates(question,hits,limit=8):
         if len(out)==limit:break
     return out
 
+def eligible_candidate(candidate):
+    """Admission, not a proof of relevance: reserve the final decision for the LLM.
+
+    Short questions retain the original strict gate. A longer question can
+    describe several conditions/clauses, so require a meaningful subset rather
+    than all its content words inside a single 520-character excerpt.
+    """
+    n = candidate["terms"]
+    if n <= 0:
+        return False
+    strict = (candidate["matched"] >= min(2, n)
+              and candidate["coverage"] >= max(1, n - 1) / n
+              and candidate["score"] >= 0.58)
+    partial = (n > 5 and candidate["matched"] >= max(2, math.ceil(.30 * n))
+               and candidate["coverage"] >= .45 and candidate["score"] >= .46)
+    return strict or partial
+
+
 class ExtractiveGenerator:
     """Explicit, transparent non-LLM evidence selection; conservative heuristic."""
     mode="extractive"
     def select(self,question,candidates):
         if not candidates:return 0,{"reason":"no_matching_spans"}
         for i,c in enumerate(candidates,1):
-            # Require all but at most one content term in evidence or document title.
-            # Single-term queries require the term in the extract itself.
-            required=max(1,c["terms"]-1)
-            if c["matched"]>=min(2,c["terms"]) and c["coverage"]>=required/c["terms"] and c["score"]>=0.58:
+            if eligible_candidate(c):
                 return i,{"reason":"lexical_evidence","coverage":c["coverage"],"score":c["score"]}
         return 0,{"reason":"insufficient_lexical_support"}

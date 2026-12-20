@@ -3,7 +3,8 @@ import json
 import threading
 from pathlib import Path
 
-from cpu_evidence import ExtractiveGenerator, rank_candidates
+from cpu_evidence import ExtractiveGenerator, covered, rank_candidates, words
+from external import public_query
 from generation import ModelAnswer, NO_EVIDENCE
 
 CONFIG = json.loads((Path(__file__).with_name("configs") / "model_revisions.json").read_text(encoding="utf-8"))["cpu_selector"]
@@ -44,8 +45,28 @@ class CPUSelector:
     def answer(self, question, chunks):
         hits = [{"chunk_id": c.chunk_id, "document_id": c.doc_id, "document_title": c.title,
                  "text": c.text, "source_type": c.source_type} for c in chunks]
-        candidates = rank_candidates(question, hits, limit=8)
-        eligible = [c for c in candidates if self.gate.select(question, [c])[0] == 1]
+        local_hits = [h for h in hits if h["source_type"] == "local"]
+        external_hits = [h for h in hits if h["source_type"] == "external"]
+        candidates = rank_candidates(question, local_hits, limit=16)
+        local = [c for c in candidates if self.gate.select(question, [c])[0] == 1]
+        # External questions often include an internal introductory sentence.
+        # Rank with the full question, but accept an external option only when
+        # its title/excerpt matches at least one public topic and the excerpt
+        # actually overlaps the question. The model still sees the full query
+        # and may choose 0. Never bypass it or emit arbitrary retrieved text.
+        topics = [set(words(topic)) for topic in public_query(question)] if external_hits else []
+        external = []
+        for c in rank_candidates(question, external_hits, limit=16):
+            if (c["matched"] >= 1 and c["score"] >= .35
+                    and any(terms and terms <= covered(terms, c["title"] + " " + c["quote"])
+                            for terms in topics)):
+                external.append(c)
+        if external:
+            # Keep at least one candidate from each article when comparing topics.
+            distinct = list(dict.fromkeys(c["document_id"] for c in external))
+            first = [next(c for c in external if c["document_id"] == d) for d in distinct]
+            external = first + [c for c in external if c not in first]
+        eligible = external[:4] + local[:8 - min(4, len(external))]
         if not eligible:
             return ModelAnswer(status="insufficient_evidence", answer=NO_EVIDENCE, grounding_status="no_eligible_excerpt")
         with self.lock:
