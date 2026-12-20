@@ -7,6 +7,8 @@ from time import perf_counter
 
 import httpx
 
+from quality_audit import assess
+
 
 async def run_questions(client, questions, strategy, repetitions):
     rows = []
@@ -27,6 +29,8 @@ async def run_questions(client, questions, strategy, repetitions):
             rows.append({
                 "id": question["id"], "question": question["question"], "mode": request["mode"],
                 "attempt": attempt, "status": output.get("status", "error"), "answer": output.get("answer", ""),
+                "short_answer": output.get("short_answer", ""),
+                "detailed_answer": output.get("detailed_answer", ""),
                 "sources": output.get("sources", []), "retrieved": output.get("retrieved", []),
                 "external_source": output.get("external_source"), "answer_engine": output.get("answer_engine"),
                 "grounding_status": output.get("grounding_status"),
@@ -102,6 +106,8 @@ async def main():
         for strategy in strategies:
             rows = await run_questions(client, questions, strategy, args.repeat)
             summaries[strategy] = summarize(rows)
+            quality = assess(questions, rows)
+            (args.output / f"quality_{strategy}.json").write_text(json.dumps(quality, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
             with (args.output / f"{strategy}.jsonl").open("w", encoding="utf-8") as stream:
                 for row in rows:
                     stream.write(json.dumps(row, ensure_ascii=False) + "\n")
