@@ -47,7 +47,7 @@ def spans(text,limit=520):
             raw=text[start:end].strip()
             if len(raw)>=8: yield raw
 
-def rank_candidates(question,hits,limit=8):
+def rank_candidates(question,hits,limit=8, reject=None):
     ordered=words(question)
     terms=set(ordered)
     if not terms:return []
@@ -59,6 +59,7 @@ def rank_candidates(question,hits,limit=8):
             key=(h["chunk_id"],quote)
             if key in seen:continue
             seen.add(key)
+            if reject is not None and reject(question,quote,h.get("document_title","")):continue
             m=covered(terms,quote)
             if not m:continue
             combined=m|title_hits
