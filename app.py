@@ -2,6 +2,7 @@ import asyncio
 from urllib.parse import quote
 from fastapi import Response
 from answer_view import present
+from answer_quality import procedural_candidate
 from corpus_integrity import sha256
 import logging
 import os
@@ -217,8 +218,15 @@ def create_app(
             ]
             external = []
             query = public_query(request.question) if settings.external_enabled and request.mode == "local_plus_external" else None
-            if settings.external_enabled and request.mode == "local_plus_external" and not query:
-                result["external_note"] = "Не удалось выделить безопасную тему. Задайте короткий вопрос без личных или внутренних данных."
+            if query and any(procedural_candidate(request.question, {
+                    "source_type": m.chunk.source_type, "document_id":m.chunk.doc_id,
+                    "chunk_id":m.chunk.chunk_id, "document_title":m.chunk.title,
+                    "text":m.chunk.text,
+                }) for m in matches):
+                query = None
+                result["external_note"] = "Найдена инструкция в локальном документе; внешний поиск не требуется."
+            if settings.external_enabled and request.mode == "local_plus_external" and not query and "external_note" not in result:
+                result["external_note"] = "Внешний поиск не требуется для внутренней процедуры либо не выделена безопасная публичная тема."
             if query:
                 external_status, external_chunks = await search_external(
                     query, settings.external_base_url, settings.external_timeout, external_transport
@@ -271,7 +279,13 @@ def create_app(
         for item in citations:
             if item["source_type"] == "local":
                 item["download_url"] = links.get(item["doc_id"])
-        view = present(request.question, answer.answer, citations, generator_name)
+        for item in citations:
+            exact = answer.evidence_quotes.get(item["chunk_id"])
+            if exact and exact in item["excerpt"]:
+                item["quote"] = exact
+        view_engine = ("cpu_procedure" if answer.grounding_status == "ordered_procedure_from_source"
+                       else "llm" if answer.structured else generator_name)
+        view = present(request.question, answer.answer, citations, view_engine)
         return {**result, **view, "status": "answered", "answer": answer.answer, "sources": citations}
 
     return app
