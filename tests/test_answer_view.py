@@ -22,6 +22,29 @@ class AnswerViewTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(view['short_answer'], 'Допускается до 36 человек.')
         self.assertEqual(view['detailed_answer'], text)
 
+    def test_short_keeps_parenthetical_expansion(self):
+        text = 'ABC (англ. Advanced Binary Channel) — протокол обмена. Дополнительные сведения.'
+        view = present('Как расшифровывается ABC?', text, [], 'llm')
+        self.assertEqual(view['short_answer'], 'ABC (англ. Advanced Binary Channel) — протокол обмена.')
+        self.assertEqual(view['detailed_answer'], text)
+
+    def test_short_skips_answer_label(self):
+        text = 'Ответ:\n\n1. Список задач отображается.\n2. Ответственный отмечается текстом (отв.).'
+        view = present('Как отмечается ответственный?', text, [], 'llm')
+        self.assertEqual(view['short_answer'], 'Ответственный отмечается текстом (отв.).')
+        self.assertIn('1. Список задач отображается.', view['detailed_answer'])
+        self.assertNotIn('Ответ:', view['detailed_answer'])
+
+    def test_short_keeps_abbreviation(self):
+        text = 'Документ подписан 12 мая 2020 г. Вступил в силу 1 июня.'
+        view = present('Когда подписан документ?', text, [], 'llm')
+        self.assertIn('2020 г.',view['short_answer'])
+
+    def test_short_keeps_compound_abbreviation(self):
+        text = 'Проверяющий виден при активной задаче, т. е. пока проверка не завершена. Затем скрывается.'
+        view = present('Когда отображается проверяющий?', text, [], 'llm')
+        self.assertIn('пока проверка не завершена.', view['short_answer'])
+
     async def test_real_docx_and_stale_link(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)
