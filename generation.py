@@ -58,6 +58,8 @@ class ModelAnswer(BaseModel):
     chunk_ids: list[str] = Field(default_factory=list)
     references: dict[str, str] = Field(default_factory=dict, exclude=True)
     grounding_status: str = Field(default="not_checked", exclude=True)
+    evidence_quotes: dict[str, str] = Field(default_factory=dict, exclude=True)
+    structured: bool = Field(default=False, exclude=True)
 
 
 async def generate(
