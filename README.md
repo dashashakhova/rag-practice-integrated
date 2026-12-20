@@ -1,51 +1,83 @@
 # RAG · кейс 4
 
-Интегрированная версия проекта по поиску и ответам по базе знаний. Основа — [RAG-Practice v1.0.0](https://github.com/ivanchiginev3/rag-practice/tree/v1.0.0), дополнения — из EvidenceRAG. Сохранены поиск, FastAPI, веб-интерфейс и генерация Qwen3. Добавлены контроль целостности корпуса, проверка явных числовых фактов, скрипт проверки цитат и манифест исходников.
+Интегрированное решение кейса по поиску и ответам по базе знаний с внешним источником. Основа — [RAG-Practice v1.0.0](https://github.com/ivanchiginev3/rag-practice/tree/v1.0.0), дополнения — из EvidenceRAG. В проекте реализованы поиск по DOCX, формирование ответа на основе найденных фрагментов, проверка цитат, отказ при недостатке сведений, подключение Wikipedia и веб-интерфейс.
 
-## Запуск
+## Быстрый запуск на CPU
 
-Python 3.11–3.14 для основного режима. Исходная проверка полной модели Qwen3 8B проводилась на RTX 5070 Ti (16 ГБ VRAM) через Ollama. Скорость полной генерации на CPU не подтверждена; можно использовать согласованный OpenAI-совместимый сервер. Для локального стенда исходной версии рекомендованы 16 ГБ RAM и от 8 ГБ свободной VRAM.
+Текущая ветка `feature/answer-quality` использует Qwen2.5-0.5B-Instruct для формирования связных ответов по локальным источникам. GPU и Colab не нужны. Режим Qwen3 через Ollama также сохранён.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-ollama pull qwen3:8b
+После запуска сервера:
+
+- [Веб-интерфейс](http://127.0.0.1:8003/)
+- [Swagger / OpenAPI](http://127.0.0.1:8003/docs)
+- [Статус сервиса](http://127.0.0.1:8003/health)
+
+Ссылки локальные: они работают на компьютере, где запущен сервер, с указанным портом.
+
+### Установка (macOS / Linux)
+
+В корне репозитория:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-cpu.txt
 ```
 
-Распаковать предоставленный организаторами корпус; пример:
+Этот шаг нужен при первом запуске. Для Windows используйте `.venv\\Scripts\\python.exe` вместо `.venv/bin/python`. Веса загружаются при первом старте из Hugging Face и далее используются из кэша `./models/hf`; для первого запуска нужен Интернет. Ревизия модели зафиксирована в `configs/model_revisions.json`.
+
+Распакуйте предоставленный корпус так, чтобы DOCX находились в `Dataset_A/documents`. Для уже настроенного проекта на macOS:
+
+```bash
+DATA_DIR=./Dataset_A/documents \
+INDEX_DIR=./index/A \
+LLM_BACKEND=cpu_selector \
+MODELS_DIR=./models/hf \
+EXTERNAL_ENABLED=true \
+PORT=8003 \
+.venv/bin/python app.py
+```
+
+Альтернатива для Windows и Linux: сохраните в `.env` в корне проекта:
 
 ```dotenv
 DATA_DIR=./Dataset_A/documents
 INDEX_DIR=./index/A
-PORT=8000
+LLM_BACKEND=cpu_selector
+MODELS_DIR=./models/hf
 EXTERNAL_ENABLED=true
 EXTERNAL_BASE_URL=https://ru.wikipedia.org/w/api.php
 EXTERNAL_TIMEOUT_SEC=5
 WIKIMEDIA_CONTACT=
+PORT=8003
+```
+
+Запустите `.venv/bin/python app.py` (macOS/Linux) или `.venv\\Scripts\\python.exe app.py` (Windows). Укажите публичный контакт проекта в `WIKIMEDIA_CONTACT` для запросов к Wikipedia.
+
+После запуска, в другом терминале:
+
+```bash
+curl -sS http://127.0.0.1:8003/health
+# Если индекс не готов:
+curl -X POST http://127.0.0.1:8003/index
+curl -sS http://127.0.0.1:8003/health
+```
+
+Для Dataset A ожидаем 88 документов, `index_ready: true`, `model_ready: true` и `answer_engine: cpu_selector`. Откройте веб-интерфейс по ссылке выше.
+
+### Альтернативный режим: Qwen3 / Ollama
+
+Исходная проверка Qwen3 8B проводилась на RTX 5070 Ti (16 ГБ VRAM) через Ollama. Скорость полной модели на CPU не подтверждена. Если используется этот режим, установите зависимости из `requirements.txt`, загрузите `ollama pull qwen3:8b` и измените настройки `.env`:
+
+```dotenv
 LLM_BACKEND=openai
 LLM_BASE_URL=http://127.0.0.1:11434/v1
 LLM_MODEL=qwen3:8b
 LLM_REASONING_EFFORT=none
 LLM_API_KEY=
+PORT=8003
 ```
 
-Указать публичный контакт проекта в WIKIMEDIA_CONTACT для Википедии. Для согласованного API задать его URL до /v1, имя модели и ключ; оставить LLM_REASONING_EFFORT пустым. Ключи остаются в .env. Для удалённой LLM используется текст контекста, поэтому допустим только согласованный сервер. Локальные документы не передаются Википедии.
-
-Запуск Ollama (если ещё не запущена), затем:
-
-```powershell
-.\.venv\Scripts\python.exe app.py
-```
-
-На Linux: `.venv/bin/python app.py`. В другом терминале:
-
-```bash
-curl -X POST http://127.0.0.1:8000/index
-curl http://127.0.0.1:8000/health
-```
-
-[Веб-интерфейс](http://127.0.0.1:8000/) · [Swagger](http://127.0.0.1:8000/docs). Для C можно использовать `start_demo.cmd` с основной локальной Ollama.
+Запуск Ollama и `app.py` выполняется отдельно. Допустим согласованный OpenAI-совместимый сервер; ключи остаются в `.env`, контекст документов передаётся только согласованной LLM. Локальные документы не передаются Wikipedia.
 
 ## Смена корпуса
 
@@ -69,26 +101,11 @@ curl http://127.0.0.1:8000/health
 
 Baseline — словарный TF-IDF. Итоговый поиск: взвешенные слова, символьные n-граммы и заголовки (0,52/0,40/0,08), затем отбор фрагментов по пунктам и объектам. Qwen3 формирует ответ с ID предоставленных фрагментов. Ссылки и явные даты проверяются; дополнительный валидатор проверяет числа с распознаваемыми единицами (человек, дни, время, суммы и др.) в процитированном контексте. Он не проверяет все смысловые связи и полноту ответа. Промпт основной модели и параметры поиска исходной версии не менялись.
 
-### Экспериментальный CPU-selector
+### CPU: генерация с проверкой доказательств
 
-Опциональный режим из EvidenceRAG: Qwen2.5-0.5B-Instruct на CPU, зафиксированная ревизия `7ae557604adf67be50417f59c2c2f167def9a775`. Собирает содержательные фрагменты, исключает заголовки и оглавление, затем формулирует ответ с номерами подтверждающих фрагментов. Проверяет ссылки, явные числа, даты, технические значения и лексическую опору ответа. Если генерация не проходит проверку, использует подтверждённую последовательность действий, точную выдержку либо отказ. Результаты обновлённого алгоритма с реальными весами пока не измерены. Использовать на финале только после проверки качества/таймаутов и согласования конфигурации до freeze.
+Опциональный режим из EvidenceRAG: Qwen2.5-0.5B-Instruct на CPU, зафиксированная ревизия `7ae557604adf67be50417f59c2c2f167def9a775`. Собирает содержательные фрагменты, исключает заголовки и оглавление, затем формулирует ответ с номерами подтверждающих фрагментов. Проверяет ссылки, явные числа, даты, технические значения и лексическую опору ответа. Если генерация не проходит проверку, использует подтверждённую последовательность действий, точную выдержку либо отказ. Автоматические тесты обновления: 29/29 пройдены, в том числе тесты с подменённым выводом модели. Полный прогон 30 вопросов с реальной CPU-моделью ещё не завершён. Использовать на финале только после проверки качества/таймаутов и согласования конфигурации до freeze.
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-cpu.txt
-```
-
-```dotenv
-LLM_BACKEND=cpu_selector
-MODELS_DIR=./models/hf
-```
-
-Предварительная загрузка публичной модели (нужен Интернет; веса в Git не входят):
-
-```powershell
-.\.venv\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen2.5-0.5B-Instruct', revision='7ae557604adf67be50417f59c2c2f167def9a775', cache_dir='./models/hf')"
-```
-
-Затем запуск app.py, POST /index, проверка `model_ready=true` и `answer_engine=cpu_selector` в /health. Для CPU рекомендуется начать с 8+ ГБ RAM; это ориентир, не измеренный минимальный порог. GPU не требуется. При отсутствии модели — технический сбой, а не молчаливый переход в другой режим. Для основного решения вернуть `LLM_BACKEND=openai`; при пустых LLM_BASE_URL/LLM_MODEL доступен прежний экстрактивный режим без LLM.
+Для CPU рекомендуется начать с 8+ ГБ RAM; это ориентир, не измеренный минимальный порог. GPU не требуется. При отсутствии модели — технический сбой, а не молчаливый переход в другой режим. Для режима Ollama установить `LLM_BACKEND=openai`; при пустых LLM_BASE_URL/LLM_MODEL доступен прежний экстрактивный режим без LLM.
 
 ## Внешний источник
 
@@ -99,24 +116,31 @@ Wikipedia Action API, только публичная поисковая фра�
 Оригинальные метрики Qwen3 [отчёт исходной версии](reports/results.md); результаты интеграции и границы проверок — [integration_audit.md](reports/integration_audit.md). Разметку Dataset A предоставляет заказчик, её и закрытые документы не включаем в этот репозиторий.
 
 ```bash
-python -m unittest -v test_external
-python -m unittest discover -s tests -v
-python check_checkpoint.py /path/to/Dataset_A.zip /path/to/eval_questions_A.zip
-python release.py --verify
+.venv/bin/python -m unittest -v test_external
+.venv/bin/python -m unittest discover -s tests -v
+.venv/bin/python check_checkpoint.py /path/to/Dataset_A.zip /path/to/eval_questions_A.zip
 # На запущенном A, после индексации:
-python evaluate.py eval_questions_A.jsonl --strategy both --output evaluation/A
-python evaluate.py reports/paraphrases.jsonl --strategy final --output evaluation/paraphrases
-python scripts/verify_citations.py --data-dir Dataset_A/documents --results evaluation/A/final.jsonl
-# На C:
-python evaluate.py reports/demo.jsonl --strategy final --repeat 3 --output evaluation/C
+.venv/bin/python evaluate.py eval_questions_A.jsonl \
+  --url http://127.0.0.1:8003 --strategy final --repeat 1 \
+  --output evaluation/A_quality_cpu
+
+.venv/bin/python scripts/verify_citations.py \
+  --data-dir Dataset_A/documents \
+  --results evaluation/A_quality_cpu/final.jsonl \
+  --out evaluation/A_quality_cpu/citations.json
+
+# На запущенном C:
+.venv/bin/python evaluate.py reports/demo.jsonl \
+  --url http://127.0.0.1:8003 --strategy final --repeat 3 \
+  --output evaluation/C
 ```
 
-`evaluate.py` сохраняет JSONL с retrieved, sources, status, кратким и подробным ответом и временем. Отчёт quality_<strategy>.json автоматически отмечает повтор вопроса, отсутствие ссылок, несовпадение ожидаемых документов, неподтверждённые литералы и лексическое покрытие эталона (если он есть). Это диагностические признаки, а не официальная оценка смысловой корректности. `verify_citations.py` сверяет локальные ссылки с исходными DOCX; внешние цитаты не проверяются этим способом. `release.py` фиксирует хеши исходников и версии пакетов. Точная сборка Qwen3/Ollama должна быть зафиксирована на реальном стенде до официального freeze (например, digest из `http://127.0.0.1:11434/api/tags` в configs/model_revisions.json, затем повторно `python release.py`); исходный tag v1.0.0 и его метрики сохранены. После freeze изменяются только разрешённые параметры окружения.
+`evaluate.py` сохраняет JSONL с retrieved, sources, status, кратким и подробным ответом и временем. Отчёт `quality_<strategy>.json` автоматически отмечает повтор вопроса, отсутствие ссылок, несовпадение ожидаемых документов, неподтверждённые литералы и лексическое покрытие эталона (если он есть). Это диагностические признаки, а не официальная оценка смысловой корректности. `verify_citations.py` сверяет локальные ссылки с исходными DOCX; внешние цитаты не проверяются этим способом. `release.py` фиксирует хеши исходников и версии пакетов. Текущая ветка — экспериментальная: после выбора итоговой конфигурации, до официального freeze, создаём актуальный манифест `python release.py` и проверяем `python release.py --verify`. Манифест предыдущей версии не считается подтверждением работоспособности обновления. Точная сборка Qwen3/Ollama должна быть зафиксирована на реальном стенде до официального freeze (например, digest из `http://127.0.0.1:11434/api/tags` в configs/model_revisions.json, затем повторно `python release.py`); исходный tag v1.0.0 и его метрики сохранены. После freeze изменяются только разрешённые параметры окружения.
 
-### Ответ и источники
+## Ответ и источники
 
 В интерфейсе сначала показываем краткий ответ, затем пояснение и цитаты. Номер в квадратных скобках открывает источник. Для локального документа можно скачать исходный DOCX из активного индекса, для статьи — перейти по ссылке. После смены корпуса старый файл может стать недоступен.
 
-В ответе /ask сохранены answer, sources, retrieved и external_source. Дополнительно возвращаем short_answer и detailed_answer. В sources поле quote содержит выбранный отрывок, если он короче excerpt. Локальная ссылка передаётся в download_url, поле url остаётся null. Для внешних источников используем url. При отказе интерфейс показывает сообщение из answer без блока цитат.
+В ответе /ask сохранены answer, sources, retrieved и external_source. Дополнительно возвращаем short_answer и detailed_answer. В sources поле quote содержит точную выбранную цитату (если присутствует). Локальная ссылка передаётся в download_url, поле url остаётся null. Для внешних источников используем url. При отказе интерфейс показывает сообщение из answer без блока цитат.
 
 В режиме LLM первое предложение служит кратким ответом. На CPU сначала формируем связный ответ по нескольким доказательствам. Если генерация не проходит проверку, для инструкций используем последовательность действий из источника, для однозначных настроек — точное значение из выдержки. Для составных вопросов полнота не гарантируется. При совпадении локальной корпоративной инструкции не обращаемся к Wikipedia; публичные запросы сохраняют контекст предметной области. Запускаем сервис локально, поскольку он отдаёт документы без авторизации.
