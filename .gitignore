@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.venv/
+.venv-llm/
+__pycache__/
+Dataset_A/
+Dataset_B*/
+index/
+models/
+evaluation/
+*.gguf
+*.docx
+eval_questions_A.jsonl
+
+Dataset_C/

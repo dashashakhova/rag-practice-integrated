@@ -1,0 +1,21 @@
+{
+  "final": {
+    "questions": 30,
+    "responses": 30,
+    "search_labeled": 25,
+    "hit_rate_at_1": 0.88,
+    "hit_rate_at_5": 1.0,
+    "recall_at_5": 1.0,
+    "mrr_at_5": 0.93,
+    "status_accuracy": 1.0,
+    "refusal_precision": 1.0,
+    "refusal_recall": 1.0,
+    "refusal_f1": 1.0,
+    "errors": 0,
+    "external_used": 3,
+    "repeated_groups": 0,
+    "stable_exact_groups": 0,
+    "p50_ms": 1632.5,
+    "p95_ms": 2920.9
+  }
+}

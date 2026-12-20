@@ -1,0 +1,11 @@
+{"id":"demo-1","question":"Сколько человек вмещает зал «Маяк»?","expected_doc_ids":["C-HALL-001"],"expected_status":"answered"}
+{"id":"demo-2","question":"Как подтвердить бронь переговорной «Контур»?","expected_doc_ids":["C-ROOM-001"],"expected_status":"answered"}
+{"id":"demo-3","question":"До какого времени подают заявку на разовый пропуск для посетителя?","expected_doc_ids":["C-GUEST-001"],"expected_status":"answered"}
+{"id":"demo-4","question":"Нужно ли оформлять разрешение на ввоз личного ноутбука?","expected_doc_ids":["C-LOAD-001"],"expected_status":"answered"}
+{"id":"demo-5","question":"Что входит в переносной комплект звука?","expected_doc_ids":["C-KIT-001"],"expected_status":"answered"}
+{"id":"demo-6","question":"Что делать при обрыве связи во время прямого эфира?","expected_doc_ids":["C-STREAM-001"],"expected_status":"answered"}
+{"id":"demo-7","question":"Можно ли публиковать запись, если докладчик дал согласие на видеозапись?","expected_doc_ids":["C-REC-001"],"expected_status":"answered"}
+{"id":"demo-8","question":"Сколько хранят исходную видеозапись и итоговый ролик?","expected_doc_ids":["C-STORE-001"],"expected_status":"answered"}
+{"id":"demo-9","question":"Сколько человек помещается в зале «Маяк» и в переговорной «Контур»?","expected_doc_ids":["C-HALL-001","C-ROOM-001"],"expected_status":"answered"}
+{"id":"demo-10","question":"Сколько стоит аренда зала «Маяк»?","expected_doc_ids":[],"expected_status":"insufficient_evidence"}
+{"id":"demo-11","question":"Какая погода завтра в Москве?","expected_doc_ids":[],"expected_status":"insufficient_evidence"}

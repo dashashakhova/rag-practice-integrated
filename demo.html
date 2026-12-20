@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Поиск по документам · База знаний</title>
+  <link rel="stylesheet" href="/web/style.css">
+  <script src="/web/search.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M5 4a2 2 0 0 1 2-2h7l5 5v13a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2zM14 2v6h5M9 12h6m-6 4h4"/></symbol>
+    <symbol id="world" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.4"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="compare" viewBox="0 0 24 24"><path d="M3 7h17l-4-4m5 14H4l4 4"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  </svg>
+  <header>
+    <div class="bar">
+      <div class="brand">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#1c58db"/>
+          <path d="m7 23 11 5 11-5M7 18l11 5 11-5" fill="none" stroke="#b6d7ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="m6 13 12-5.8L30 13l-12 5.8z" fill="white"/>
+        </svg>
+        База знаний
+      </div>
+      <button class="state" id="status" aria-haspopup="dialog" title="Сведения об индексе и модели">
+        <span class="dot"></span><span id="health">Проверяем индекс</span>
+        <svg class="icon"><use href="#info"/></svg>
+      </button>
+      <a class="api" href="/docs" target="_blank" rel="noopener">API <svg class="icon"><use href="#out"/></svg></a>
+    </div>
+  </header>
+  <main>
+    <div class="heading">
+      <h1>Поиск по документам</h1>
+      <p id="caption">Задайте вопрос и проверьте ответ по цитатам из источников.</p>
+    </div>
+    <form id="ask">
+      <div class="field">
+        <textarea id="q" rows="1" maxlength="4000" aria-label="Вопрос" placeholder="Введите вопрос…"></textarea>
+        <button class="plain" id="clear" title="Очистить вопрос" aria-label="Очистить вопрос" type="button" hidden>
+          <svg class="icon"><use href="#x"/></svg>
+        </button>
+      </div>
+      <div class="tools">
+        <fieldset>
+          <legend class="sr">Где искать</legend>
+          <label><input type="radio" name="scope" value="local_only" checked><span><svg class="icon"><use href="#doc"/></svg>Документы</span></label>
+          <label><input type="radio" name="scope" value="local_plus_external" disabled><span><svg class="icon"><use href="#world"/></svg>Документы и Википедия</span></label>
+        </fieldset>
+        <button class="primary" id="send" disabled><svg class="icon"><use href="#search"/></svg><span>Найти ответ</span></button>
+      </div>
+      <p id="privacy" hidden>Википедия получит поисковые слова из вопроса. Используйте только общедоступные сведения.</p>
+    </form>
+    <div id="notice" role="alert" hidden></div>
+    <button id="index" class="primary" hidden>Создать индекс</button>
+    <section id="suggestions" hidden>
+      <h2>Примеры вопросов</h2>
+      <div id="examples"></div>
+    </section>
+    <p id="progress" role="status" hidden></p>
+    <section id="result" hidden aria-labelledby="result-title">
+      <div class="answer-head">
+        <h2 id="result-title">Ответ</h2>
+        <span id="time"></span>
+        <button class="plain" id="copy" aria-label="Копировать ответ"><svg class="icon"><use href="#copy-icon"/></svg><span>Копировать</span></button>
+      </div>
+      <p id="answer"></p>
+      <p id="external" hidden></p>
+      <button id="retry" class="link" hidden>Добавить Википедию к поиску</button>
+      <section id="evidence">
+        <h2>Источники <span class="count" id="count"></span></h2>
+        <div id="sources"></div>
+      </section>
+      <details id="ranking">
+        <summary><svg class="icon"><use href="#search"/></svg>Результаты поиска по документам <span id="total" class="count"></span><svg class="icon caret"><use href="#down"/></svg></summary>
+        <div id="hits"></div>
+      </details>
+    </section>
+  </main>
+  <dialog id="about" aria-labelledby="dialog-title">
+    <form method="dialog"><button class="plain" aria-label="Закрыть"><svg class="icon"><use href="#x"/></svg></button></form>
+    <h2 id="dialog-title">Сведения о системе</h2>
+    <dl id="details"></dl>
+    <a class="link" href="/health" target="_blank" rel="noopener">Открыть ответ /health <svg class="icon"><use href="#out"/></svg></a>
+  </dialog>
+</body>
+</html>
