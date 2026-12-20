@@ -160,21 +160,21 @@ def parse_synthesis(raw):
         raise ValueError("Missing or invalid evidence references")
     return answer.strip(),list(dict.fromkeys(ids))
 
-def grounded_synthesis(question, answer, candidates):
-    """Check observable grounding constraints; not a semantic entailment oracle."""
+def grounding_rejection(question, answer, candidates):
+    """Return a reason code, not document text."""
     texts = [c["quote"] for c in candidates]
     evidence = "\n".join(texts)
     if echo_only(question, answer):
-        return False
+        return "question_echo_or_metadata"
     if unsupported_literals(answer,texts) or full_dates(answer)-set().union(*(full_dates(t) for t in texts)):
-        return False
+        return "unsupported_number_or_date"
     # Extra checks catch plain numbers and technical identifiers not covered by units.
     # Ignore numbered list labels; they are formatting, not facts.
     clean = re.sub(r"(?m)^\s*\d+[.)]\s*", "", answer)
     fact_tokens = {x.casefold() for x in ID_TOKEN.findall(clean)}
     available = {x.casefold() for x in ID_TOKEN.findall(evidence)}
     if fact_tokens-available:
-        return False
+        return "unsupported_identifier"
     # A generated statement must share substantive terms with the actual cited
     # excerpts, not simply with the question or an unrelated title.
     ev_terms = words(evidence)
@@ -184,7 +184,7 @@ def grounded_synthesis(question, answer, candidates):
             continue
         matched = {w for w in terms if any(match(w,e) for e in ev_terms)}
         if not matched or len(matched)/len(terms)<.60:
-            return False
+            return "sentence_without_lexical_support"
     # If a high-confidence, short ordered procedure is the evidence, require
     # support from each actionable line rather than a partial answer.
     generated = words(answer)
@@ -196,8 +196,12 @@ def grounded_synthesis(question, answer, candidates):
                 continue
             terms = {w for w in words(line) if w not in CONNECT and not w.isdigit()}
             if terms and not any(any(match(t,g) for g in generated) for t in terms):
-                return False
-    return True
+                return "incomplete_procedure"
+    return None
+
+def grounded_synthesis(question, answer, candidates):
+    """Check observable grounding constraints; not a semantic entailment oracle."""
+    return grounding_rejection(question,answer,candidates) is None
 
 def readable_procedure(text):
     """Turn source lines into grammatical, ordered sentences, without new facts.
