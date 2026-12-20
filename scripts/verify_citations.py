@@ -25,6 +25,7 @@ def verify_rows(rows, index):
             chunk = chunks.get(source.get("chunk_id"))
             text = source.get("excerpt")
             if not (chunk and isinstance(text, str) and text.strip() and text in chunk.text
+                    and (not source.get("quote") or (isinstance(source["quote"], str) and source["quote"] in text))
                     and source.get("doc_id") == chunk.doc_id
                     and source.get("location") == chunk.location):
                 errors.append({"id": row.get("id"), "chunk_id": source.get("chunk_id"), "reason": "citation_mismatch"})
