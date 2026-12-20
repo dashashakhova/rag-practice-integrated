@@ -25,6 +25,36 @@ def relevant(question, text):
     return best
 
 
+# Restrict changes to presentation fields. The answer and exact source text
+# continue to be returned unmodified by the API.
+ABBREVIATION = re.compile(r"(?:\b(?:англ|лат|рус|фр|нем|г|гг|им|проф|рис|см|стр|п|ч|ст|прил|т|отв)\.|\b[тТ]\.\s*[едкп]\.)$", re.I)
+GENERIC_LABEL = re.compile(r"^\s*(?:краткий\s+ответ|подробный\s+ответ|ответ)\s*:\s*",re.I)
+
+def first_complete_sentence(text):
+    text = text.strip()
+    for boundary in re.finditer(r"[.!?](?=\s|$)", text):
+        prefix = text[:boundary.end()]
+        # Avoid splitting an abbreviation or a parenthesized expansion.
+        if ABBREVIATION.search(prefix) or prefix.count("(")>prefix.count(")") or prefix.count("«")>prefix.count("»"):
+            continue
+        if boundary.group()=="." and re.search(r"\b[А-ЯЁA-Z]\.$",prefix):
+            continue
+        return prefix.strip()
+    return text
+
+
+def model_display(question, answer):
+    full = GENERIC_LABEL.sub("",answer, count=1).strip() or answer.strip()
+    lines = [line.strip() for line in full.splitlines() if line.strip()]
+    numbered = [re.sub(r"^\d+[.)]\s*","",line) for line in lines if re.match(r"^\d+[.)]\s+",line)]
+    if numbered and (GENERIC_LABEL.match(answer) or len(numbered)>1):
+        content = max(numbered, key=lambda x: (len(covered(set(words(question)), x)), len(words(x))))
+        short = first_complete_sentence(content)
+    else:
+        short = first_complete_sentence(lines[0] if lines else full)
+    return short or full,full
+
+
 def present(question, answer, citations, engine):
     for item in citations:
         if item.get("quote"):
@@ -42,9 +72,7 @@ def present(question, answer, citations, engine):
             len(covered(terms, x[1])), len(set(words(x[1]))), x[0]
         ))[1] if lines else full
     elif engine == 'llm':
-        full = answer
-        short = re.split(r'(?<=[.!?])\s+(?=[А-ЯЁA-Z])|\n', full.strip(), 1)[0]
-        short = short if len(short) > 3 else full
+        short, full = model_display(question, answer)
     else:
         excerpts = [answer] if engine == 'cpu_selector' else [s['excerpt'] for s in citations]
         best = relevant(question, '\n➢'.join(excerpts))
