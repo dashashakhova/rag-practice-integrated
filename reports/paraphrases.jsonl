@@ -1,0 +1,8 @@
+{"id": "Q01-original", "question": "Какова основная цель оценки методом 360 градусов?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-HR-016"]}
+{"id": "Q01-paraphrase", "question": "Зачем применяется оценка 360 градусов?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-HR-016"]}
+{"id": "Q02-original", "question": "Кто проводит внешнее обучение работников?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-HR-008"]}
+{"id": "Q02-paraphrase", "question": "Кем проводится внешнее обучение сотрудников?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-HR-008"]}
+{"id": "Q05-original", "question": "Какие три решения доступны в задаче согласования?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-SUP-018"]}
+{"id": "Q05-paraphrase", "question": "Какие решения можно принять в задаче согласования?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-SUP-018"]}
+{"id": "Q11-original", "question": "Где расположена команда создания подзадачи?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-SUP-020"]}
+{"id": "Q11-paraphrase", "question": "Где находится команда создания подзадачи?", "mode": "local_only", "expected_status": "answered", "expected_doc_ids": ["A-SUP-020"]}

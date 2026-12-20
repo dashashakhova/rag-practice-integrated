@@ -1,4 +1,5 @@
 import gzip
+import io
 import json
 import os
 import re
@@ -14,6 +15,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from zipfile import BadZipFile
 
 from documents import Chunk, extract_chunks
+from corpus_integrity import corpus_fingerprint, document_paths, read_manifest, sha256
 
 
 Strategy = Literal["baseline", "final"]
@@ -32,7 +34,7 @@ class Match:
 
 
 class SearchIndex:
-    def __init__(self, data_dir: Path, chunks: list[Chunk], errors: list[dict]):
+    def __init__(self, data_dir: Path, chunks: list[Chunk], errors: list[dict], fingerprint=None):
         if not chunks:
             raise ValueError("В корпусе не найден читаемый текст.")
         self.directory = data_dir.resolve()
@@ -41,6 +43,7 @@ class SearchIndex:
         for i, chunk in enumerate(chunks):
             self.by_doc.setdefault(chunk.doc_id, []).append(i)
         self.errors = errors
+        self.fingerprint = fingerprint
         self.document_count = len({chunk.doc_id for chunk in chunks})
         texts = [normalize(chunk.text) for chunk in chunks]
         titles = [normalize(chunk.title) for chunk in chunks]
@@ -57,14 +60,25 @@ class SearchIndex:
         chunks = []
         errors = []
         seen = set()
-        for path in sorted(data_dir.iterdir()):
-            if path.suffix.lower() != ".docx" or path.name.startswith("~$") or not path.is_file():
-                continue
+        manifest = read_manifest(data_dir)
+        fingerprint = corpus_fingerprint(data_dir)
+        present = set()
+        for path in document_paths(data_dir):
+            present.add(path.stem)
             if path.stem in seen:
                 errors.append({"file": path.name, "error": "Повтор идентификатора документа"})
                 continue
             try:
-                document_chunks = extract_chunks(path, path.stem)
+                raw = path.read_bytes()
+                actual = sha256(raw)
+                if actual != fingerprint["documents"][path.name]:
+                    raise ValueError("Файл изменился во время индексации")
+                if manifest is not None:
+                    if path.stem not in manifest:
+                        raise ValueError("Документ отсутствует в manifest.jsonl")
+                    if manifest[path.stem] and manifest[path.stem] != actual:
+                        raise ValueError("SHA256 mismatch")
+                document_chunks = extract_chunks(io.BytesIO(raw), path.stem)
                 if not document_chunks:
                     raise ValueError("Пустой документ")
             except (OSError, ValueError, TypeError, KeyError, PackageNotFoundError, BadZipFile, XMLSyntaxError) as exc:
@@ -72,7 +86,12 @@ class SearchIndex:
                 continue
             seen.add(path.stem)
             chunks.extend(document_chunks)
-        return cls(data_dir, chunks, errors)
+        if manifest is not None:
+            errors.extend({"file": f"{doc_id}.docx", "error": "Документ из manifest отсутствует"}
+                          for doc_id in sorted(set(manifest) - present))
+        if fingerprint != corpus_fingerprint(data_dir):
+            raise ValueError("Корпус изменился во время индексации")
+        return cls(data_dir, chunks, errors, fingerprint)
 
     def save(self, index_dir: Path) -> None:
         index_dir.mkdir(parents=True, exist_ok=True)
@@ -81,7 +100,7 @@ class SearchIndex:
         try:
             with gzip.open(path, "wt", encoding="utf-8") as stream:
                 json.dump(
-                    {"directory": str(self.directory), "chunks": [asdict(chunk) for chunk in self.chunks], "errors": self.errors},
+                    {"directory": str(self.directory), "chunks": [asdict(chunk) for chunk in self.chunks], "errors": self.errors, "fingerprint": self.fingerprint},
                     stream, ensure_ascii=False,
                 )
             os.replace(path, index_dir / SNAPSHOT)
@@ -97,7 +116,11 @@ class SearchIndex:
             saved = json.load(stream)
         if Path(saved["directory"]) != data_dir.resolve():
             return None
-        return cls(data_dir, [Chunk(**chunk) for chunk in saved["chunks"]], saved["errors"])
+        fingerprint = saved.get("fingerprint")
+        # A previous v2 snapshot was not verified against the files. Reindex.
+        if fingerprint is None or fingerprint != corpus_fingerprint(data_dir):
+            return None
+        return cls(data_dir, [Chunk(**chunk) for chunk in saved["chunks"]], saved["errors"], fingerprint)
 
     def search(self, question: str, top_k: int, strategy: Strategy) -> tuple[list[Match], list[Match]]:
         question = normalize(question)

@@ -35,6 +35,8 @@ class Settings:
     llm_base_url: str = ""
     llm_model: str = ""
     llm_api_key: str = ""
+    llm_backend: str = "openai"
+    models_dir: str | None = None
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -47,6 +49,8 @@ class Settings:
             llm_base_url=os.getenv("LLM_BASE_URL", ""),
             llm_model=os.getenv("LLM_MODEL", ""),
             llm_api_key=os.getenv("LLM_API_KEY", ""),
+            llm_backend=os.getenv("LLM_BACKEND", "openai"),
+            models_dir=os.getenv("MODELS_DIR") or None,
         )
 
 
@@ -94,9 +98,14 @@ def create_app(
     external_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
-    use_model = bool(settings.llm_base_url and settings.llm_model)
+    if settings.llm_backend not in {"openai", "cpu_selector"}:
+        raise ValueError("Unknown LLM_BACKEND")
+    use_cpu = settings.llm_backend == "cpu_selector"
+    use_model = not use_cpu and bool(settings.llm_base_url and settings.llm_model)
     local_model = urlsplit(settings.llm_base_url).hostname in {"127.0.0.1", "localhost", "::1"}
-    generator_name = "llm" if use_model else "extractive"
+    generator_name = "cpu_selector" if use_cpu else "llm" if use_model else "extractive"
+    if use_cpu:
+        from cpu_selector import CPUSelector, MODEL_ID, REVISION
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -104,11 +113,17 @@ def create_app(
             app.state.index = await asyncio.to_thread(SearchIndex.load, settings.data_dir, settings.index_dir)
         except (ValueError, OSError, KeyError, TypeError) as exc:
             log.warning("Индекс не загружен. Выполните POST /index: %s", type(exc).__name__)
+        if use_cpu:
+            try:
+                app.state.cpu_selector = await asyncio.to_thread(CPUSelector, settings.models_dir)
+            except Exception as exc:
+                log.error("CPU selector initialization failed: %s", type(exc).__name__)
         yield
 
     app = FastAPI(title="RAG · кейс 4", lifespan=lifespan)
     app.mount("/web", StaticFiles(directory=Path(__file__).with_name("web")), name="web")
     app.state.index = None
+    app.state.cpu_selector = None
     index_lock = asyncio.Lock()
 
     @app.get("/", include_in_schema=False)
@@ -124,7 +139,9 @@ def create_app(
             "documents_indexed": snapshot.document_count if snapshot else 0,
             "chunks_indexed": len(snapshot.chunks) if snapshot else 0,
             "corpus": snapshot.directory.parent.name if snapshot and snapshot.directory.name == "documents" else "",
-            "model": settings.llm_model if use_model else "",
+            "model": MODEL_ID if use_cpu else settings.llm_model if use_model else "",
+            "model_revision": REVISION if use_cpu else None,
+            "model_ready": app.state.cpu_selector is not None if use_cpu else None,
             "external_enabled": settings.external_enabled,
             "answer_engine": generator_name,
         }
@@ -182,7 +199,7 @@ def create_app(
                 )
                 result["external_source"]["status"] = external_status
                 external = list(external_chunks)
-            if local_model and use_model:
+            if (local_model and use_model) or use_cpu:
                 external = [shorten(chunk, 1300) for chunk in external]
             # Do not dilute public facts with unrelated local matches.
             # Keep the complete ranking for inspection and evaluation.
@@ -191,9 +208,13 @@ def create_app(
                 matches = []
             context = model_context(matches, external, 7600)
             by_id = {chunk.chunk_id: chunk for chunk in context}
-            if not context or (use_model and not external and (not matches or weak)):
+            if not context or ((use_model or use_cpu) and not external and (not matches or weak)):
                 return {**result, "status": "insufficient_evidence", "answer": NO_EVIDENCE}
-            if use_model:
+            if use_cpu:
+                if app.state.cpu_selector is None:
+                    raise ValueError("CPU model is unavailable")
+                answer = await asyncio.wait_for(asyncio.to_thread(app.state.cpu_selector.answer, request.question, context), timeout=49)
+            elif use_model:
                 answer = await generate(
                     request.question, context, settings.llm_base_url, settings.llm_model, settings.llm_api_key, llm_transport
                 )
@@ -203,10 +224,11 @@ def create_app(
                            key=lambda m: m.score, reverse=True),
                     external,
                 )
+            result["grounding_status"] = answer.grounding_status
             if answer.status == "insufficient_evidence":
                 return {**result, "status": answer.status, "answer": NO_EVIDENCE}
             cited = [by_id[chunk_id] for chunk_id in answer.chunk_ids]
-        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError, IndexError, AttributeError, RuntimeError, OSError, ImportError) as exc:
             log.warning("Ошибка /ask: %s", type(exc).__name__)
             return JSONResponse(
                 status_code=503,

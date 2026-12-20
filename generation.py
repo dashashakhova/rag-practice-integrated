@@ -10,6 +10,7 @@ import httpx
 from pydantic import BaseModel, Field
 
 from documents import Chunk
+from grounding import unsupported_literals
 from retrieval import Match
 
 
@@ -54,6 +55,7 @@ class ModelAnswer(BaseModel):
     answer: str = ""
     chunk_ids: list[str] = Field(default_factory=list)
     references: dict[str, str] = Field(default_factory=dict, exclude=True)
+    grounding_status: str = Field(default="not_checked", exclude=True)
 
 
 async def generate(
@@ -110,13 +112,17 @@ async def generate(
     content = response.json()["choices"][0]["message"]["content"].strip()
     content = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", content, flags=re.IGNORECASE)
     answer = ModelAnswer.model_validate_json(content)
+    answer.grounding_status = "not_checked"
     if answer.status == "answered":
         if not answer.answer.strip() or not answer.chunk_ids:
             raise ValueError("Модель не вернула подтверждение ответа.")
         cited = [sources[key] for key in dict.fromkeys(answer.chunk_ids)]
         evidence_dates = set().union(*(full_dates(c.text) for c in cited))
         if full_dates(answer.answer) - evidence_dates:
-            return ModelAnswer(status="insufficient_evidence", answer=NO_EVIDENCE)
+            return ModelAnswer(status="insufficient_evidence", answer=NO_EVIDENCE, grounding_status="unsupported_date")
+        if unsupported_literals(answer.answer, (chunk.text for chunk in cited)):
+            return ModelAnswer(status="insufficient_evidence", answer=NO_EVIDENCE, grounding_status="unsupported_literal")
+        answer.grounding_status = "literal_checks_passed"
         answer.references = {sources[key].chunk_id: key for key in answer.chunk_ids}
         answer.chunk_ids = [chunk.chunk_id for chunk in cited]
     return answer
@@ -135,4 +141,4 @@ def extract_answer(matches: Sequence[Match], external: Sequence[Chunk]) -> Model
     if not chosen:
         return ModelAnswer(status="insufficient_evidence", answer=NO_EVIDENCE)
     answer = "\n\n".join(f"{chunk.doc_id}, {chunk.location} — {' '.join(chunk.text.split())}" for chunk in chosen)
-    return ModelAnswer(status="answered", answer=answer, chunk_ids=[chunk.chunk_id for chunk in chosen])
+    return ModelAnswer(status="answered", answer=answer, chunk_ids=[chunk.chunk_id for chunk in chosen], grounding_status="extractive")

@@ -14,3 +14,8 @@ evaluation/
 eval_questions_A.jsonl
 
 Dataset_C/
+
+*.zip
+*.npy
+*.json.gz
+.pytest_cache/

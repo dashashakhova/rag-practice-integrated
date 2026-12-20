@@ -29,6 +29,7 @@ async def run_questions(client, questions, strategy, repetitions):
                 "attempt": attempt, "status": output.get("status", "error"), "answer": output.get("answer", ""),
                 "sources": output.get("sources", []), "retrieved": output.get("retrieved", []),
                 "external_source": output.get("external_source"), "answer_engine": output.get("answer_engine"),
+                "grounding_status": output.get("grounding_status"),
                 "latency_ms": round(1000 * (perf_counter() - start), 1),
                 "expected_doc_ids": question.get("expected_doc_ids", []),
                 "expected_status": question.get("expected_status"),

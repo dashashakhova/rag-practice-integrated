@@ -1,0 +1,127 @@
+{
+  "index_A": {
+    "status": "ok",
+    "documents_indexed": 88,
+    "chunks_indexed": 4406,
+    "elapsed_sec": 44.765,
+    "errors": []
+  },
+  "A_baseline": {
+    "retrieval": {
+      "search_labeled": 25,
+      "hit_rate_at_1": 0.88,
+      "hit_rate_at_5": 1.0,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.93
+    },
+    "offline_local_only": {
+      "questions": 27,
+      "responses": 27,
+      "status_accuracy": 0.8519,
+      "refusal_precision": 0.6,
+      "refusal_recall": 0.6,
+      "errors": 0
+    },
+    "citation_verification": {
+      "questions": 27,
+      "local_citations_checked": 49,
+      "local_citations_verified": 49,
+      "external_citations_not_independently_verified": 0,
+      "errors": []
+    }
+  },
+  "A_final": {
+    "retrieval": {
+      "search_labeled": 25,
+      "hit_rate_at_1": 0.88,
+      "hit_rate_at_5": 1.0,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 0.93
+    },
+    "offline_local_only": {
+      "questions": 27,
+      "responses": 27,
+      "status_accuracy": 0.8889,
+      "refusal_precision": 0.75,
+      "refusal_recall": 0.6,
+      "errors": 0
+    },
+    "citation_verification": {
+      "questions": 27,
+      "local_citations_checked": 37,
+      "local_citations_verified": 37,
+      "external_citations_not_independently_verified": 0,
+      "errors": []
+    }
+  },
+  "literal_reference_full_gold_docs": {
+    "n": 22,
+    "passed": 22,
+    "failed_ids": [],
+    "note": "Reference values checked over all gold documents, not generated answers nor retrieved context."
+  },
+  "offline_paraphrases": {
+    "metrics": {
+      "questions": 8,
+      "responses": 8,
+      "search_labeled": 8,
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_5": 1.0,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "status_accuracy": 0.75,
+      "refusal_precision": 0.0,
+      "refusal_recall": null,
+      "refusal_f1": 0.0,
+      "errors": 0,
+      "external_used": 0,
+      "repeated_groups": 0,
+      "stable_exact_groups": 0,
+      "p50_ms": 28.9,
+      "p95_ms": 34.0
+    },
+    "citation_verification": {
+      "questions": 8,
+      "local_citations_checked": 15,
+      "local_citations_verified": 15,
+      "external_citations_not_independently_verified": 0,
+      "errors": []
+    }
+  },
+  "index_C": {
+    "status": "ok",
+    "documents_indexed": 8,
+    "chunks_indexed": 32,
+    "elapsed_sec": 0.107,
+    "errors": []
+  },
+  "C_offline": {
+    "metrics": {
+      "questions": 11,
+      "responses": 33,
+      "search_labeled": 27,
+      "hit_rate_at_1": 1.0,
+      "hit_rate_at_5": 1.0,
+      "recall_at_5": 1.0,
+      "mrr_at_5": 1.0,
+      "status_accuracy": 0.9091,
+      "refusal_precision": 1.0,
+      "refusal_recall": 0.5,
+      "refusal_f1": 0.6667,
+      "errors": 0,
+      "external_used": 0,
+      "repeated_groups": 11,
+      "stable_exact_groups": 11,
+      "p50_ms": 1.7,
+      "p95_ms": 2.9
+    },
+    "citation_verification": {
+      "questions": 33,
+      "local_citations_checked": 57,
+      "local_citations_verified": 57,
+      "external_citations_not_independently_verified": 0,
+      "errors": []
+    }
+  },
+  "limitations": "ASGI HTTP requests, CPU TF-IDF + extractive; no real LLM or network, no Dataset B, no benchmark of new CPU selector with weights."
+}

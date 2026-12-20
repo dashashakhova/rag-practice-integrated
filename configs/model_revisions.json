@@ -1,0 +1,13 @@
+{
+  "primary_model": {
+    "name": "qwen3:8b",
+    "runtime": "Ollama / OpenAI-compatible API",
+    "artifact_digest": null,
+    "note": "Set and record exact deployment digest before official freeze; not available in local audit."
+  },
+  "cpu_selector": {
+    "name": "Qwen/Qwen2.5-0.5B-Instruct",
+    "revision": "7ae557604adf67be50417f59c2c2f167def9a775",
+    "runtime": "transformers on CPU"
+  }
+}

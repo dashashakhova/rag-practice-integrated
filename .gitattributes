@@ -1,0 +1,2 @@
+# Preserve exact bytes across Windows/Linux for the source hash manifest.
+* -text
